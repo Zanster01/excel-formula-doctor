@@ -1,0 +1,11 @@
+formula,expected_code,note
+"=SUM(A1:A10",MISSING_BRACKET,band bracket missing
+"=VLOOKUP(A2,Sheet1!A:D,5,FALSE)",VLOOKUP_COL_TOO_BIG,range 4 column ka hai 5va maanga
+"=VLOOKUP(A2,Sheet1!A:D,3)",VLOOKUP_APPROXIMATE,FALSE missing
+"=IF(A1>100,""Bada"")",IF_MISSING_ELSE,else missing FALSE aayega
+"=SUM(A1;A10)",SEMICOLON_SEPARATOR,semicolon separator
+"SUM(A1:A10)",MISSING_EQUALS,equals missing
+"=A1/B1",DIVIDE_UNGUARDED,DIV/0 risk
+"=A1/0",DIVIDE_BY_ZERO,pakka DIV/0
+"=VLOKUP(A2,A:D,2,FALSE)",FUNCTION_TYPO,spelling galat
+"=SUM(A1:A10)",OK,sahi formula

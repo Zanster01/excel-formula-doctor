@@ -1,0 +1,26 @@
+# ExcelFormulaDoctor test corpus — 100% fictional formulas, koi real data nahi.
+# Chalao: python3 -m excel_formula_doctor --file examples/broken_formulas.txt
+=SUM(A1:A10
+=VLOOKUP(A2,Sheet1!A:D,5,FALSE)
+=VLOOKUP(A2,Sheet1!A:D,3)
+=IF(A1>100,"Bada")
+=SUM(A1;A10)
+SUM(A1:A10)
+=A1+"Rs 500"
+="100"+A1
+="Ram"+" Kumar"
+=A1/B1
+=A1/0
+=VLOKUP(A2,A:D,2,FALSE)
+=AVERGE(A1:A10)
+=IF(A1>100,"Bada","Chhota"))
+=SUM(A10:A2)
+=SUM(A1:)
+=A0+B1
+=SUM(#REF!)
+=ROUND(A1)
+=COUNTIF(A1:A10,">5","extra")
+=A1+
+=SUM(A1,,A2)
+=IFERROR(VLOOKUP(A2,A:D,2,FALSE),"Not found")
+=SUM(A1:A10)
