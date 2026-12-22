@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "excel-formula-doctor"
+version = "0.1.0"
+description = "Broken Excel formula explained in Hinglish, with a fixed-formula suggestion. Offline, stdlib only."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Tushar Parihar (Zanster01)" }]
+keywords = ['excel', 'google-sheets', 'formula', 'hinglish', 'india', 'offline']
+
+[project.scripts]
+excel-formula-doctor = "excel_formula_doctor.cli:main"
+
+[tool.setuptools]
+packages = ["excel_formula_doctor"]

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ExcelFormulaDoctor — formula ki galti Hinglish mein</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;line-height:1.55}
+textarea{width:100%;min-height:64px;font:16px ui-monospace,monospace;padding:10px;box-sizing:border-box}
+button{padding:10px 18px;font-size:16px;cursor:pointer;margin:8px 6px 8px 0}
+.sample{font-size:13px;padding:6px 10px}
+#out{white-space:pre-wrap;background:#f6f6f6;border:1px solid #ddd;border-radius:8px;padding:14px;font-family:ui-monospace,monospace;font-size:14px}
+.note{color:#555;font-size:14px}
+</style></head><body>
+<h1>🩺 ExcelFormulaDoctor</h1>
+<p>Broken Excel formula paste karo — galti <b>Hinglish</b> mein samjho, sudhara formula pao.
+Sab kuch browser mein hota hai, koi data bahar nahi jata. Offline bhi chalta hai.</p>
+<textarea id="f">=VLOOKUP(A2,Sheet1!A:D,5)</textarea><br>
+<button onclick="run()">Check karo</button>
+<div>
+<button class="sample" onclick="setF('=SUM(A1:A10')">missing bracket</button>
+<button class="sample" onclick="setF('=IF(A1&gt;100,&quot;Bada&quot;)')">IF else missing</button>
+<button class="sample" onclick="setF('=A1/B1')">divide guard</button>
+<button class="sample" onclick="setF('=VLOKUP(A2,A:D,2,FALSE)')">typo</button>
+<button class="sample" onclick="setF('=SUM(A1:A10)')">sahi formula</button>
+</div>
+<div id="out">Result yahan aayega.</div>
+<p class="note">Note: ye structure ki jaanch hai — cell ke andar ki values ye nahi dekh sakta.
+Poora version Python CLI mein hai (zyada checks). Auto-fix paste karne se pehle sheet se mila lo.</p>
+<script>
+const KNOWN=["SUM","IF","VLOOKUP","HLOOKUP","INDEX","MATCH","IFERROR","COUNTIF","SUMIF","AVERAGE","ROUND","LEFT","RIGHT","MID","LEN","TRIM","VALUE","XLOOKUP","COUNT","MAX","MIN","AND","OR","NOT","TODAY","DATE","CONCAT"];
+function mask(s){let o="",q=false;for(const c of s){if(c==='"'){q=!q;o+=c}else o+=q?" ":c}return o}
+function splitArgs(s){let a=[],d=0,cur="",q=false;for(const c of s){if(c==='"')q=!q;if(!q&&c==="(")d++;if(!q&&c===")")d--;if(!q&&c===","&&d===0){a.push(cur.trim());cur="";continue}cur+=c}if(cur.trim()||a.length)a.push(cur.trim());return a}
+function calls(f){let m=mask(f),res=[],re=/([A-Za-z_][A-Za-z0-9_.]*)\s*\(/g,x;while((x=re.exec(m))){let open=m.indexOf("(",x.index),d=0,end=f.length-1;for(let j=open;j<m.length;j++){if(m[j]==="(")d++;if(m[j]===")"){d--;if(!d){end=j;break}}}res.push({name:x[1].toUpperCase(),inner:f.slice(open+1,end),end})}return res}
+function width(ref){let r=ref.replace(/\$/g,"").split("!").pop().match(/^([A-Za-z]+)\d*:([A-Za-z]+)\d*$/);if(!r)return null;const n=s=>[...s.toUpperCase()].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0);return Math.abs(n(r[2])-n(r[1]))+1}
+function diagnose(raw){
+  let f=raw.trim(),issues=[],fixed=f;
+  const add=(sev,title,why,fix)=>issues.push({sev,title,why,fix});
+  if(!f)return{issues:[{sev:"❌",title:"Formula khaali hai",why:"Kuch likha hi nahi.",fix:"=SUM(A1:A10) jaisa kuch likho."}],fixed:null};
+  if(!f.startsWith("=")){add("❌","'=' missing hai","Excel isko text samjhega, calculation nahi karega.","Shuru mein '=' lagao.");fixed="="+fixed}
+  let m=mask(fixed);
+  if(m.includes(";")){add("❌","';' ki jagah ',' chahiye","Indian/English Excel aur Sheets mein comma chalta hai.","Saare ';' ko ',' karo.");fixed=fixed.split("").map((c,i)=>m[i]===";"?",":c).join("");m=mask(fixed)}
+  let o=(m.match(/\(/g)||[]).length,c=(m.match(/\)/g)||[]).length;
+  if(o>c){add("❌",(o-c)+" bracket band nahi hue","Jitne '(' khule, utne ')' band nahi.","Aakhir mein ')' lagao.");fixed+=")".repeat(o-c)}
+  if(c>o)add("❌","Extra ')' hai","Band bracket zyada hain.","Extra ')' hatao.");
+  if(/#REF!|#VALUE!|#DIV\/0!|#NAME\?/.test(fixed.toUpperCase()))add("❌","Formula mein error code hai","#REF! matlab range delete ho gaya.","Sahi range likho.");
+  if(/"[^"]*[A-Za-z][^"]*"\s*[+\-*/^]|[+\-*/^]\s*"[^"]*[A-Za-z][^"]*"/.test(fixed))
+    add("❌","#VALUE! risk: text par calculation","Text par + - * / nahi hota. Text jodne ke liye '&' use hota hai.","Text hatao, VALUE() use karo, ya '&' lagao.");
+  if(/\/\s*0(?![\d.])/.test(mask(fixed)))add("❌","Zero se divide","#DIV/0! pakka aayega.","Denominator check karo.");
+  else if(/\/\s*\(?\s*\$?[A-Za-z]{1,3}\$?\d+/.test(mask(fixed))&&!/IFERROR/i.test(fixed)){
+    add("⚠️","#DIV/0! risk: division bina guard ke","Denominator cell khaali/0 hua to error aayega.","IFERROR(...,0) mein lapet do.");
+    fixed="=IFERROR("+fixed.slice(1)+",0)";}
+  for(const call of calls(fixed)){
+    if(!KNOWN.includes(call.name)){add("⚠️","Anjaan function: "+call.name,"Spelling galat hai to #NAME? aayega.","Spelling check karo (VLOOKUP, SUM, AVERAGE…).");continue}
+    const args=splitArgs(call.inner);
+    if(call.name==="IF"&&args.length===2){add("⚠️","IF mein else missing","False par FALSE dikhega, khaali nahi.","Teesra argument jodo, khaali ke liye \"\" .");
+      fixed=fixed.slice(0,call.end)+',""'+fixed.slice(call.end);}
+    if((call.name==="VLOOKUP"||call.name==="HLOOKUP")&&args.length>=3){
+      const w=width(args[1]),col=parseInt(args[2],10);
+      if(w&&col>w)add("❌","VLOOKUP column "+col+" range se bahar","Range sirf "+w+" column chauda hai — isiliye #REF! aata hai. Column number range ke andar gina jata hai.","Column "+w+" ya kam rakho, ya range bada karo.");
+      if(args.length===3){add("⚠️","VLOOKUP mein FALSE missing","Bina FALSE ke lagbhag-match galat row de sakta hai.","Aakhir mein ,FALSE jodo.");
+        const cs=calls(fixed).find(k=>k.name===call.name&&splitArgs(k.inner).length===3);
+        if(cs)fixed=fixed.slice(0,cs.end)+",FALSE"+fixed.slice(cs.end);}
+    }
+  }
+  return{issues,fixed:fixed!==f?fixed:null};
+}
+function setF(v){document.getElementById("f").value=v;run()}
+function run(){
+  const f=document.getElementById("f").value,d=diagnose(f);
+  let out="Formula: "+f+"\n";
+  if(!d.issues.length)out+="✅ Koi galti nahi mili. Formula theek lag raha hai.";
+  for(const i of d.issues)out+="\n"+i.sev+" "+i.title+"\n   Kyun: "+i.why+"\n   Fix:  "+i.fix+"\n";
+  if(d.fixed)out+="\n🔧 Sudhara hua formula (suggestion): "+d.fixed;
+  document.getElementById("out").textContent=out;
+}
+run();
+</script></body></html>
